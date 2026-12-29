@@ -11,7 +11,7 @@
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_weight="1"
-        android:background="?android:attr/selectableItemBackground"
+        android:background="@drawable/focus_highlight"
         android:clickable="true"
         android:focusable="true"
         android:minHeight="56dp"
@@ -49,6 +49,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginStart="16dp"
+        android:background="@drawable/focus_highlight"
         android:minHeight="48dp"
         android:paddingHorizontal="8dp"
         android:saveEnabled="false" />
