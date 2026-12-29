@@ -62,8 +62,10 @@ class PageDialog(private val activity: Activity, private val defaultMinutes: Int
         down.setOnClickListener { position++; showPosition() }
 
         val dialog = show(R.string.page_edit, page) { onSave(it, position) }
+        var confirmation: AlertDialog? = null
+        dialog.setOnDismissListener { confirmation?.dismiss() }
         view.findViewById<Button>(R.id.edit_delete).setOnClickListener {
-            AlertDialog.Builder(activity)
+            confirmation = AlertDialog.Builder(activity)
                 .setTitle(R.string.page_delete_confirm)
                 .setMessage(page.title)
                 .setNegativeButton(R.string.cancel, null)
@@ -84,7 +86,9 @@ class PageDialog(private val activity: Activity, private val defaultMinutes: Int
             .setPositiveButton(R.string.save, null)
             .create()
         // Keep "Save" reachable above the on-screen keyboard.
-        dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        // When editing, it opens only on request: it would cover the move and delete buttons.
+        val keyboard = if (original.url.isEmpty()) 0 else WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN
+        dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or keyboard)
         dialog.show()
         // Set after show(): a listener passed to the builder would always close the dialog.
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {

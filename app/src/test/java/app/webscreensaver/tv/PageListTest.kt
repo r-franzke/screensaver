@@ -47,7 +47,7 @@ class PageListTest {
     @Test
     fun `replacing a page can move it and stays inside the list`() {
         val edited = b.copy(name = "B")
-        assertEquals(listOf(a, edited, c), PageList.replace(listOf(a, b, c), 1, edited, newIndex = 1))
+        assertEquals(listOf(a, edited, c), PageList.replace(listOf(a, b, c), 1, edited))
         assertEquals(listOf(edited, a, c), PageList.replace(listOf(a, b, c), 1, edited, newIndex = 0))
         assertEquals(listOf(a, c, edited), PageList.replace(listOf(a, b, c), 1, edited, newIndex = 9))
     }

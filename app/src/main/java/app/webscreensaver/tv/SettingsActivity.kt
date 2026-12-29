@@ -43,14 +43,13 @@ class SettingsActivity : Activity() {
 
         findViewById<TextView>(R.id.delay_label).text =
             getString(R.string.delay_label, Delay.MIN_MINUTES, Delay.MAX_MINUTES)
-        if (savedInstanceState == null) {
-            delayField.setText(String.format(Locale.ROOT, "%d", settings.defaultMinutes))
-        }
+        showDefaultTime()
         delayField.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
-            override fun afterTextChanged(s: Editable) = saveDefaultTime(s.toString())
+            override fun afterTextChanged(s: Editable) = checkDefaultTime()
         })
+        delayField.setOnFocusChangeListener { _, focused -> if (!focused) saveDefaultTime() }
 
         findViewById<Button>(R.id.add_page).setOnClickListener { addPage() }
         showPages()
@@ -79,9 +78,27 @@ class SettingsActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        reloadSettings()
         showPages() // load errors may have changed
         showUpdateStatus()
     }
+
+    override fun onPause() {
+        saveDefaultTime()
+        super.onPause()
+    }
+
+    /** The system screensaver settings can open a second instance of this screen: never save over its changes. */
+    private fun reloadSettings() {
+        val stored = store.load()
+        if (stored != settings) {
+            pageDialog?.dismiss() // it refers to a position in the old list
+            settings = stored
+        }
+        if (Delay.parse(delayField.text.toString()) != settings.defaultMinutes) showDefaultTime()
+    }
+
+    private fun showDefaultTime() = delayField.setText(String.format(Locale.ROOT, "%d", settings.defaultMinutes))
 
     override fun onDestroy() {
         pageDialog?.dismiss()
@@ -121,6 +138,7 @@ class SettingsActivity : Activity() {
     }
 
     private fun addPage() {
+        saveDefaultTime()
         pageDialog = PageDialog(this, settings.defaultMinutes).add { page ->
             savePages(settings.pages + page)
             focusPage(settings.pages.lastIndex)
@@ -128,6 +146,7 @@ class SettingsActivity : Activity() {
     }
 
     private fun editPage(index: Int) {
+        saveDefaultTime()
         pageDialog = PageDialog(this, settings.defaultMinutes).edit(
             settings.pages[index],
             index,
@@ -187,7 +206,7 @@ class SettingsActivity : Activity() {
         switch.isChecked = page.enabled
         switch.contentDescription = getString(R.string.page_enabled, page.title)
         switch.setOnCheckedChangeListener { _, checked ->
-            savePages(PageList.replace(settings.pages, index, page.copy(enabled = checked), index))
+            savePages(PageList.replace(settings.pages, index, page.copy(enabled = checked)))
         }
     }
 
@@ -200,16 +219,18 @@ class SettingsActivity : Activity() {
 
     // --- Default time -------------------------------------------------------------------------
 
-    /** Saves while typing; anything invalid shows an error and keeps the last valid time. */
-    private fun saveDefaultTime(text: String) {
-        val minutes = Delay.parse(text)
-        if (minutes == null) {
-            delayError.text =
-                getString(R.string.error_delay, Delay.MIN_MINUTES, Delay.MAX_MINUTES, settings.defaultMinutes)
-            delayError.visibility = View.VISIBLE
-            return
-        }
-        delayError.visibility = View.GONE
+    /** Shows an error while the field is invalid; the last valid time stays in use. */
+    private fun checkDefaultTime() {
+        delayError.text =
+            getString(R.string.error_delay, Delay.MIN_MINUTES, Delay.MAX_MINUTES, settings.defaultMinutes)
+        val valid = Delay.parse(delayField.text.toString()) != null
+        delayError.visibility = if (valid) View.GONE else View.VISIBLE
+    }
+
+    /** Called when leaving the field or the screen, not while typing: "15" may be a half-typed "150". */
+    private fun saveDefaultTime() {
+        val minutes = Delay.parse(delayField.text.toString()) ?: return
+        if (minutes == settings.defaultMinutes) return
         settings = settings.copy(defaultMinutes = minutes)
         store.save(settings)
         showPages()

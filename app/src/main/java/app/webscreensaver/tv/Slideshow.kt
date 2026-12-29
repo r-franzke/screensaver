@@ -79,7 +79,7 @@ class Slideshow(
         addView(errorOverlay, overlayParams)
     }
 
-    val hasPages: Boolean get() = entries.isNotEmpty()
+    val hasEnabledPages: Boolean get() = entries.isNotEmpty()
 
     private val pages = HashMap<Int, Page>()
     private var visible: Page? = null

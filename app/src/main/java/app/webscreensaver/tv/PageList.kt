@@ -71,8 +71,8 @@ object PageList {
         if (WebUrl.isValid(url)) PageEntry(url, reloadBeforeShowing = line.startsWith("!")) else null
     }
 
-    /** Replaces the page at [index] by [page] and moves it to [newIndex]. */
-    fun replace(pages: List<PageEntry>, index: Int, page: PageEntry, newIndex: Int): List<PageEntry> {
+    /** Replaces the page at [index] by [page], optionally moving it to [newIndex]. */
+    fun replace(pages: List<PageEntry>, index: Int, page: PageEntry, newIndex: Int = index): List<PageEntry> {
         val others = pages.toMutableList().apply { removeAt(index) }
         others.add(newIndex.coerceIn(0, others.size), page)
         return others

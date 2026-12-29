@@ -102,7 +102,7 @@ class SlideshowActivity : Activity() {
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
         if (isOkKey(keyCode)) {
             // With nothing to show, a short press is enough (remotes without a Menu key).
-            if (event.isTracking && !event.isCanceled && slideshow?.hasPages == false) openSettings()
+            if (event.isTracking && !event.isCanceled && slideshow?.hasEnabledPages == false) openSettings()
             return true
         }
         return super.onKeyUp(keyCode, event)

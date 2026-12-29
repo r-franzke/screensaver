@@ -39,6 +39,7 @@
         <!-- Exported so the system screensaver settings can open it. -->
         <activity
             android:name=".SettingsActivity"
+            android:configChanges="orientation|screenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode"
             android:exported="true"
             android:label="@string/settings_title"
             android:windowSoftInputMode="adjustResize" />
