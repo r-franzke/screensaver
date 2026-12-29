@@ -1,46 +1,59 @@
 package app.webscreensaver.tv
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Intent
 import android.os.Bundle
+import android.text.Editable
+import android.text.TextWatcher
 import android.text.format.DateUtils
 import android.view.View
 import android.widget.Button
 import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.Switch
 import android.widget.TextView
-import android.widget.Toast
 import java.util.Locale
 
-/** Settings: URL list, delay, reload switch. Also opened from the system screensaver settings. */
+/**
+ * Settings: page list, default time and updates. Every change is saved immediately.
+ * Also opened from the system screensaver settings.
+ */
 class SettingsActivity : Activity() {
 
     private lateinit var store: SettingsStore
-    private lateinit var urlsField: EditText
+    private lateinit var settings: SlideshowSettings
+    private lateinit var pageRows: LinearLayout
     private lateinit var delayField: EditText
-    private lateinit var errorText: TextView
-    private lateinit var statusText: TextView
+    private lateinit var delayError: TextView
     private lateinit var failureStore: FailureStore
     private lateinit var updateText: TextView
+    private var pageDialog: AlertDialog? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_settings)
         store = SettingsStore(this)
-        urlsField = findViewById(R.id.urls)
+        settings = store.load()
+        pageRows = findViewById(R.id.pages)
         delayField = findViewById(R.id.delay)
-        errorText = findViewById(R.id.error)
-        statusText = findViewById(R.id.status)
+        delayError = findViewById(R.id.delay_error)
         failureStore = FailureStore(this)
         updateText = findViewById(R.id.update_status)
 
         findViewById<TextView>(R.id.delay_label).text =
             getString(R.string.delay_label, Delay.MIN_MINUTES, Delay.MAX_MINUTES)
-
         if (savedInstanceState == null) {
-            val settings = store.load()
-            urlsField.setText(UrlList.serialize(settings.pages))
-            delayField.setText(String.format(Locale.ROOT, "%d", settings.delayMinutes))
+            delayField.setText(String.format(Locale.ROOT, "%d", settings.defaultMinutes))
         }
+        delayField.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: Editable) = saveDefaultTime(s.toString())
+        })
+
+        findViewById<Button>(R.id.add_page).setOnClickListener { addPage() }
+        showPages()
 
         val checkButton = findViewById<Button>(R.id.check_updates)
         if (Updater.isAvailable) {
@@ -56,23 +69,23 @@ class SettingsActivity : Activity() {
             checkButton.visibility = View.GONE
         }
 
-        findViewById<Button>(R.id.save).setOnClickListener {
-            if (save()) Toast.makeText(this, R.string.saved, Toast.LENGTH_SHORT).show()
-        }
-        findViewById<Button>(R.id.preview).setOnClickListener {
-            if (save()) {
-                startActivity(
-                    Intent(this, SlideshowActivity::class.java)
-                        .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
-                )
-            }
+        findViewById<Button>(R.id.start_slideshow).setOnClickListener {
+            startActivity(
+                Intent(this, SlideshowActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            )
         }
     }
 
     override fun onResume() {
         super.onResume()
-        showStatus()
+        showPages() // load errors may have changed
         showUpdateStatus()
+    }
+
+    override fun onDestroy() {
+        pageDialog?.dismiss()
+        super.onDestroy()
     }
 
     private fun showUpdateStatus() {
@@ -98,16 +111,83 @@ class SettingsActivity : Activity() {
         DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_ALL,
     )
 
-    /** Last load error per page; line numbers refer to the saved list. */
-    private fun showStatus() {
-        val rows = failureStore.load().statusFor(store.load().pages)
-        statusText.text = if (rows.isEmpty()) {
-            getString(R.string.status_none)
+    // --- Pages --------------------------------------------------------------------------------
+
+    private fun savePages(pages: List<PageEntry>) {
+        settings = settings.copy(pages = pages)
+        store.save(settings)
+        failureStore.retainOnly(pages)
+        showPages()
+    }
+
+    private fun addPage() {
+        pageDialog = PageDialog(this, settings.defaultMinutes).add { page ->
+            savePages(settings.pages + page)
+            focusPage(settings.pages.lastIndex)
+        }
+    }
+
+    private fun editPage(index: Int) {
+        pageDialog = PageDialog(this, settings.defaultMinutes).edit(
+            settings.pages[index],
+            index,
+            settings.pages.size,
+            onSave = { page, newIndex ->
+                savePages(PageList.replace(settings.pages, index, page, newIndex))
+                focusPage(newIndex)
+            },
+            onDelete = {
+                savePages(settings.pages.filterIndexed { i, _ -> i != index })
+                focusPage(index.coerceAtMost(settings.pages.lastIndex))
+            },
+        )
+    }
+
+    private fun focusPage(index: Int) {
+        val target = pageRows.getChildAt(index)?.findViewById<View>(R.id.page_edit) ?: findViewById(R.id.add_page)
+        target.requestFocus()
+    }
+
+    /** Updates the existing rows in place, so the focus stays where it is. */
+    private fun showPages() {
+        val pages = settings.pages
+        while (pageRows.childCount > pages.size) pageRows.removeViewAt(pageRows.childCount - 1)
+        while (pageRows.childCount < pages.size) layoutInflater.inflate(R.layout.row_page, pageRows)
+        val failures = failureStore.load()
+        pages.forEachIndexed { index, page ->
+            showPage(pageRows.getChildAt(index), index, page, failures.failureFor(page.url))
+        }
+        findViewById<View>(R.id.pages_none).visibility = if (pages.isEmpty()) View.VISIBLE else View.GONE
+    }
+
+    private fun showPage(row: View, index: Int, page: PageEntry, failure: PageFailure?) {
+        val edit = row.findViewById<View>(R.id.page_edit)
+        edit.alpha = if (page.enabled) 1f else DISABLED_ALPHA
+        edit.setOnClickListener { editPage(index) }
+
+        row.findViewById<TextView>(R.id.page_title).text = page.title
+        val time = if (page.minutes == null) {
+            getString(R.string.page_minutes_default, settings.defaultMinutes)
         } else {
-            rows.joinToString("\n") { row ->
-                val time = formatTime(row.failure.atMillis)
-                getString(R.string.status_row, row.lineNumber, row.host, describe(row.failure), time)
-            }
+            getString(R.string.page_minutes, page.minutes)
+        }
+        row.findViewById<TextView>(R.id.page_detail).text =
+            if (page.reloadBeforeShowing) getString(R.string.page_detail_reloads, time) else time
+
+        val failureText = row.findViewById<TextView>(R.id.page_failure)
+        if (failure != null && page.enabled) {
+            failureText.text = getString(R.string.page_failure, describe(failure), formatTime(failure.atMillis))
+            failureText.visibility = View.VISIBLE
+        } else {
+            failureText.visibility = View.GONE
+        }
+
+        val switch = row.findViewById<Switch>(R.id.page_enabled)
+        switch.setOnCheckedChangeListener(null)
+        switch.isChecked = page.enabled
+        switch.contentDescription = getString(R.string.page_enabled, page.title)
+        switch.setOnCheckedChangeListener { _, checked ->
+            savePages(PageList.replace(settings.pages, index, page.copy(enabled = checked), index))
         }
     }
 
@@ -118,32 +198,24 @@ class SettingsActivity : Activity() {
         FailureKind.OTHER -> getString(R.string.status_other)
     }
 
-    /** Validates all fields; saves only if everything is valid. */
-    private fun save(): Boolean {
-        val parsed = UrlList.parse(urlsField.text.toString())
-        val delay = Delay.parse(delayField.text.toString())
-        val errors = mutableListOf<String>()
-        if (!parsed.isValid) {
-            errors += buildString {
-                append(getString(R.string.error_invalid_urls))
-                parsed.invalidLines.forEach {
-                    append('\n').append(getString(R.string.error_invalid_line, it.lineNumber, it.text))
-                }
-            }
+    // --- Default time -------------------------------------------------------------------------
+
+    /** Saves while typing; anything invalid shows an error and keeps the last valid time. */
+    private fun saveDefaultTime(text: String) {
+        val minutes = Delay.parse(text)
+        if (minutes == null) {
+            delayError.text =
+                getString(R.string.error_delay, Delay.MIN_MINUTES, Delay.MAX_MINUTES, settings.defaultMinutes)
+            delayError.visibility = View.VISIBLE
+            return
         }
-        if (delay == null) {
-            errors += getString(R.string.error_delay, Delay.MIN_MINUTES, Delay.MAX_MINUTES)
-        }
-        if (errors.isNotEmpty()) {
-            errorText.text = errors.joinToString("\n\n")
-            errorText.visibility = View.VISIBLE
-            return false
-        }
-        errorText.visibility = View.GONE
-        store.save(SlideshowSettings(parsed.pages, delay!!))
-        failureStore.retainOnly(parsed.pages)
-        urlsField.setText(UrlList.serialize(parsed.pages))
-        showStatus()
-        return true
+        delayError.visibility = View.GONE
+        settings = settings.copy(defaultMinutes = minutes)
+        store.save(settings)
+        showPages()
+    }
+
+    private companion object {
+        const val DISABLED_ALPHA = 0.5f
     }
 }

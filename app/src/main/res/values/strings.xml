@@ -2,12 +2,27 @@
 <resources>
     <string name="app_name" translatable="false">Web Screensaver</string>
     <string name="settings_title">Web Screensaver settings</string>
-    <string name="urls_label">Web pages (one URL per line, http:// or https://)</string>
-    <string name="delay_label">Time per page, in minutes (%1$d–%2$d)</string>
-    <string name="reload_description">Pages keep running in the background. Start a line with ! (e.g. \"! https://…\") to load that page fresh before each showing.</string>
-    <string name="status_title">Load errors</string>
-    <string name="status_none">No load errors.</string>
-    <string name="status_row">Line %1$d · %2$s: %3$s (%4$s)</string>
+    <string name="pages_title">Web pages</string>
+    <string name="pages_none">No web pages yet.</string>
+    <string name="page_minutes">%1$d min</string>
+    <string name="page_minutes_default">%1$d min (default)</string>
+    <string name="page_detail_reloads">%1$s · reloads before each showing</string>
+    <string name="page_enabled">Show %1$s</string>
+    <string name="page_add">Add page</string>
+    <string name="page_edit">Edit page</string>
+    <string name="page_name">Name (optional)</string>
+    <string name="page_url">URL (http:// or https://)</string>
+    <string name="page_time">Time in minutes (%1$d–%2$d), empty for the default (%3$d)</string>
+    <string name="page_reload">Load fresh before each showing</string>
+    <string name="page_position">Position %1$d of %2$d</string>
+    <string name="page_move_up">Move up</string>
+    <string name="page_move_down">Move down</string>
+    <string name="page_delete">Delete page</string>
+    <string name="page_delete_confirm">Delete this page?</string>
+    <string name="delete">Delete</string>
+    <string name="cancel">Cancel</string>
+    <string name="delay_label">Default time per page, in minutes (%1$d–%2$d)</string>
+    <string name="page_failure">%1$s (%2$s)</string>
     <string name="status_connection">no connection</string>
     <string name="status_http">HTTP error %1$d</string>
     <string name="status_certificate">certificate error</string>
@@ -25,13 +40,14 @@
     <string name="loading_page">Loading %1$s …</string>
     <string name="loading_page_of">Loading page %1$d of %2$d · %3$s</string>
     <string name="save">Save</string>
-    <string name="preview">Preview</string>
-    <string name="saved">Settings saved</string>
-    <string name="error_invalid_urls">Nothing was saved. These lines are not valid http:// or https:// URLs:</string>
-    <string name="error_invalid_line">Line %1$d: %2$s</string>
-    <string name="error_delay">Nothing was saved. Time per page: enter a whole number of minutes (%1$d–%2$d).</string>
+    <string name="start_slideshow">Start slideshow</string>
+    <string name="error_url">Enter a complete URL starting with http:// or https://, without spaces.</string>
+    <string name="error_time">Enter a whole number of minutes (%1$d–%2$d), or leave it empty.</string>
+    <string name="error_delay">Enter a whole number of minutes (%1$d–%2$d). Until then, %3$d min is used.</string>
     <string name="error_retrying">No connection – retrying in 1 minute</string>
-    <string name="hint_no_urls_app">No web pages yet.\nPress OK or Menu to add some.</string>
-    <string name="hint_no_urls_dream">No web pages yet.\nOpen the Web Screensaver app to add some.</string>
+    <string name="hint_no_pages_app">No web pages yet.\nPress OK or Menu to add some.</string>
+    <string name="hint_no_pages_dream">No web pages yet.\nOpen the Web Screensaver app to add some.</string>
+    <string name="hint_all_disabled_app">All pages are disabled.\nPress OK or Menu to turn one on.</string>
+    <string name="hint_all_disabled_dream">All pages are disabled.\nOpen the Web Screensaver app to turn one on.</string>
     <string name="controls_hint">In the slideshow: left/right shows the previous/next page, Menu or a long press on OK opens these settings.</string>
 </resources>

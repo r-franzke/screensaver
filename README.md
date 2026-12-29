@@ -1,7 +1,7 @@
 # Web Screensaver
 
 An Android TV app that shows a list of web pages as the system screensaver (Daydream) and as a
-fullscreen slideshow, switching to the next page after a configurable delay. Built for Android TV 8/9
+fullscreen slideshow. Each page can have its own time on screen and can be turned off temporarily. Built for Android TV 8/9
 (e.g. Xiaomi Mi Box), but nothing in it is device-specific.
 
 ## Installation
@@ -10,9 +10,9 @@ fullscreen slideshow, switching to the next page after a configurable delay. Bui
    (Settings → Apps → Security & restrictions → Unknown sources → Downloader).
 2. In Downloader, open the latest APK:
    `https://github.com/r-franzke/screensaver/releases/latest/download/web-screensaver.apk`
-3. Open **Web Screensaver**. On first launch it opens the settings. Paste the URLs, one per line (the
-   keyboard of the Google TV app on your phone makes this easy), and set the time per page
-   (1–120 minutes, default 5). Then press **Save** or **Preview**.
+3. Open **Web Screensaver**. On first launch it opens the settings. Press **Add page** for each
+   web page and enter its URL (the keyboard of the Google TV app on your phone makes this easy). Then
+   press **Start slideshow**.
 4. Go to **Settings → Device Preferences → Screen saver** and choose "Web Screensaver".
    Set **"When to start"** to a few minutes and **"Put device to sleep"** to **Never**.
 5. If your TV doesn't list third-party screensavers, set it via ADB:
@@ -29,16 +29,21 @@ fullscreen slideshow, switching to the next page after a configurable delay. Bui
 - As a screensaver, any key ends it.
 - Each start continues with the page after the one shown last, so even short screensaver sessions
   cycle through all pages.
-- Pages keep running in the background while the slideshow runs. A line starting with `!`
-  (e.g. `! https://example.com/clock`) is loaded fresh before each showing.
+- In the settings, the switch next to a page turns it off until you turn it on again; it keeps its
+  settings but is neither loaded nor shown.
+- Press OK on a page in the settings to change its URL, name, time or position, or to delete it.
+  Pages without their own time use the default time (1–120 minutes, initially 5). All changes are
+  saved immediately.
+- Pages keep running in the background while the slideshow runs. Turn on "Load fresh before each
+  showing" for pages that should be reloaded instead.
 - The next page starts loading 30 seconds before the switch. When memory runs low, hidden pages are
   closed and reloaded when needed.
 - Without a connection, a small notice appears and the page is retried every 60 seconds; working
-  pages keep being shown and failing ones are skipped. The latest load errors are listed in the
-  settings under "Load errors".
+  pages keep being shown and failing ones are skipped. The settings show the latest load error
+  of each page.
 - Nothing runs in the background outside the screensaver or the app.
 
-The URLs stay on the device: no backup, no logging, never sent anywhere.
+The URLs and names stay on the device: no backup, no logging, never sent anywhere.
 
 ## Updates
 

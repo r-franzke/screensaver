@@ -13,14 +13,14 @@ class FailureLogTest {
         PageEntry("http://192.168.1.5/"),
     )
 
+    private fun FailureLog.failures() = pages.map { failureFor(it.url) }
+
     @Test
-    fun `recorded failure shows up with line number and host only`() {
+    fun `recorded failure is found for its page only`() {
         val log = FailureLog()
-        log.record(pages[1].url, PageFailure(FailureKind.HTTP, httpStatus = 503, atMillis = 1_000))
-        assertEquals(
-            listOf(StatusRow(lineNumber = 2, host = "b.example", PageFailure(FailureKind.HTTP, 503, 1_000))),
-            log.statusFor(pages),
-        )
+        val failure = PageFailure(FailureKind.HTTP, httpStatus = 503, atMillis = 1_000)
+        log.record(pages[1].url, failure)
+        assertEquals(listOf(null, failure, null), log.failures())
     }
 
     @Test
@@ -29,37 +29,37 @@ class FailureLogTest {
         log.record(pages[0].url, PageFailure(FailureKind.CONNECTION, atMillis = 5))
         assertTrue(log.clear(pages[0].url))
         assertFalse(log.clear(pages[0].url))
-        assertEquals(emptyList<StatusRow>(), log.statusFor(pages))
+        assertEquals(listOf(null, null, null), log.failures())
     }
 
     @Test
     fun `survives saving and restoring without storing urls`() {
         val log = FailureLog()
-        log.record(pages[0].url, PageFailure(FailureKind.CERTIFICATE, atMillis = 1_700_000_000_000))
-        log.record(pages[2].url, PageFailure(FailureKind.HTTP, httpStatus = 404, atMillis = 42))
+        val certificate = PageFailure(FailureKind.CERTIFICATE, atMillis = 1_700_000_000_000)
+        val http = PageFailure(FailureKind.HTTP, httpStatus = 404, atMillis = 42)
+        log.record(pages[0].url, certificate)
+        log.record(pages[2].url, http)
         val stored = log.serialize()
         assertFalse(stored.contains("example"))
         assertFalse(stored.contains("secret"))
         assertFalse(stored.contains("192.168"))
-        assertEquals(log.statusFor(pages), FailureLog.deserialize(stored).statusFor(pages))
-        assertEquals(2, FailureLog.deserialize(stored).statusFor(pages).size)
+        assertEquals(listOf(certificate, null, http), FailureLog.deserialize(stored).failures())
     }
 
     @Test
     fun `corrupt or missing stored data gives an empty log`() {
-        assertEquals(emptyList<StatusRow>(), FailureLog.deserialize(null).statusFor(pages))
-        assertEquals(emptyList<StatusRow>(), FailureLog.deserialize("garbage\nmore;garbage").statusFor(pages))
+        assertEquals("", FailureLog.deserialize(null).serialize())
+        assertEquals("", FailureLog.deserialize("garbage\nmore;garbage").serialize())
     }
 
     @Test
     fun `entries of pages no longer in the list are dropped`() {
         val log = FailureLog()
+        val failure = PageFailure(FailureKind.OTHER, atMillis = 2)
         log.record(pages[0].url, PageFailure(FailureKind.OTHER, atMillis = 1))
-        log.record(pages[1].url, PageFailure(FailureKind.OTHER, atMillis = 2))
-        log.retainOnly(listOf(pages[1]))
-        assertEquals(listOf(2L), log.statusFor(pages).map { it.failure.atMillis })
-        // Line numbers follow the current list.
-        assertEquals(listOf(1), log.statusFor(listOf(pages[1])).map { it.lineNumber })
+        log.record(pages[1].url, failure)
+        assertTrue(log.retainOnly(listOf(pages[1])))
+        assertEquals(listOf(null, failure, null), log.failures())
     }
 
     @Test

@@ -32,7 +32,7 @@ import android.widget.TextView
  * Fullscreen web page slideshow, used by both [SlideshowDream] and [SlideshowActivity].
  *
  * Every page gets its own WebView, created when first needed, which keeps running in the background
- * while other pages are shown. Pages marked with `!` are loaded fresh shortly before each showing and
+ * while other pages are shown. Pages set to reload are loaded fresh shortly before each showing and
  * unloaded after they have been shown. The next page starts loading [Delay.PRELOAD_LEAD_MS] before
  * the switch; the switch is a cross-fade once it has loaded. Under memory pressure, all hidden pages
  * except the next one are closed ([trimMemory]).
@@ -43,7 +43,7 @@ import android.widget.TextView
  */
 class Slideshow(
     private val context: Context,
-    settings: SlideshowSettings,
+    private val settings: SlideshowSettings,
     private val emptyHint: String,
     private val failureStore: FailureStore,
     private val lastShown: LastShownStore,
@@ -55,12 +55,12 @@ class Slideshow(
         var webView: WebView = createWebView(this)
         var status = Status.IDLE
 
-        /** Loaded since it was last shown (so a `!` page does not need another reload). */
+        /** Loaded since it was last shown (so a reloading page does not need another reload). */
         var fresh = false
     }
 
-    private val entries = settings.pages
-    private val delayMinutes = settings.delayMinutes
+    /** The enabled pages; all indexes refer to this list. */
+    private val entries = settings.pages.filter { it.enabled }
     private val rotation = Rotation(entries.size)
     private val handler = Handler(Looper.getMainLooper())
 
@@ -79,7 +79,7 @@ class Slideshow(
         addView(errorOverlay, overlayParams)
     }
 
-    val hasUrls: Boolean get() = entries.isNotEmpty()
+    val hasPages: Boolean get() = entries.isNotEmpty()
 
     private val pages = HashMap<Int, Page>()
     private var visible: Page? = null
@@ -96,12 +96,12 @@ class Slideshow(
     fun start() {
         if (started || destroyed) return
         started = true
-        if (entries.isEmpty()) {
+        // Continue after the page shown last time, so short screensaver sessions still rotate.
+        val first = entries.indexOf(StartPosition.next(settings.pages, lastShown.load()))
+        if (first < 0) {
             waitingScreen.showMessage(emptyHint)
             return
         }
-        // Continue after the page shown last time, so short screensaver sessions still rotate.
-        val first = StartPosition.next(entries.map { it.url }, lastShown.load())
         waitingScreen.showLoading(loadingText(first))
         showIndex(first)
     }
@@ -164,8 +164,9 @@ class Slideshow(
         handler.removeCallbacks(advanceRunnable)
         handler.removeCallbacks(preloadRunnable)
         if (entries.size <= 1) return
-        handler.postDelayed(preloadRunnable, Delay.preloadAfterMillis(delayMinutes))
-        handler.postDelayed(advanceRunnable, Delay.toMillis(delayMinutes))
+        val minutes = settings.minutesFor((visible ?: return).entry)
+        handler.postDelayed(preloadRunnable, Delay.preloadAfterMillis(minutes))
+        handler.postDelayed(advanceRunnable, Delay.toMillis(minutes))
     }
 
     private fun preloadNext() {
@@ -195,7 +196,7 @@ class Slideshow(
         }
     }
 
-    /** Returns the page for [index], loading it if it is not loaded (or is a `!` page not yet refreshed). */
+    /** Returns the page for [index], loading it if it is not loaded (or is a reloading page not yet refreshed). */
     private fun prepare(index: Int): Page {
         val page = pages.getOrPut(index) { addPage(index) }
         val needsLoad = when (page.status) {
@@ -349,11 +350,12 @@ class Slideshow(
     }
 
     private fun loadingText(index: Int): String {
-        val host = UrlList.host(entries[index].url) ?: ""
+        // Without a name only the host: the full URL may contain a token.
+        val label = entries[index].let { page -> page.name.ifEmpty { WebUrl.host(page.url) ?: "" } }
         return if (entries.size > 1) {
-            context.getString(R.string.loading_page_of, index + 1, entries.size, host)
+            context.getString(R.string.loading_page_of, index + 1, entries.size, label)
         } else {
-            context.getString(R.string.loading_page, host)
+            context.getString(R.string.loading_page, label)
         }
     }
 

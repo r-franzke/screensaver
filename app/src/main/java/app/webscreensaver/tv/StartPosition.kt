@@ -11,9 +11,11 @@ object UrlKey {
 /** Where the slideshow starts: after the page shown last time, so every page gets its turn. */
 object StartPosition {
 
-    fun next(urls: List<String>, lastShownKey: String?): Int {
-        if (urls.isEmpty()) return 0
-        val last = urls.indexOfFirst { UrlKey.of(it) == lastShownKey }
-        return (last + 1) % urls.size
+    /** The next enabled page after the last shown one (which may be disabled now), or null if there is none. */
+    fun next(pages: List<PageEntry>, lastShownKey: String?): PageEntry? {
+        val last = pages.indexOfFirst { UrlKey.of(it.url) == lastShownKey }
+        val candidates = (pages.drop(last + 1) + pages.take(last + 1)).filter { it.enabled }
+        // A page listed twice must not follow itself forever.
+        return candidates.firstOrNull { it.url != pages.getOrNull(last)?.url } ?: candidates.firstOrNull()
     }
 }

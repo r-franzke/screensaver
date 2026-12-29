@@ -22,9 +22,6 @@ enum class FailureKind {
 
 data class PageFailure(val kind: FailureKind, val httpStatus: Int = 0, val atMillis: Long)
 
-/** One line of the status list in the settings. Shows the host only, never the full URL (tokens). */
-data class StatusRow(val lineNumber: Int, val host: String, val failure: PageFailure)
-
 /**
  * Last load failure per page, shown in the settings. Pages are identified by a hash of their URL,
  * so the stored log never contains a URL or token.
@@ -40,9 +37,7 @@ class FailureLog {
     /** Returns true if there was an entry, i.e. the log changed and needs saving. */
     fun clear(url: String): Boolean = entries.remove(key(url)) != null
 
-    fun statusFor(pages: List<PageEntry>): List<StatusRow> = pages.mapIndexedNotNull { index, page ->
-        entries[key(page.url)]?.let { StatusRow(index + 1, UrlList.host(page.url) ?: "", it) }
-    }
+    fun failureFor(url: String): PageFailure? = entries[key(url)]
 
     /** Removes entries of pages that are no longer configured. Returns true if something changed. */
     fun retainOnly(pages: List<PageEntry>): Boolean {

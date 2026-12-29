@@ -13,10 +13,11 @@ class SlideshowDream : DreamService() {
         isInteractive = false
         isFullscreen = true
         isScreenBright = true
+        val settings = SettingsStore(this).load()
         val show = Slideshow(
             this,
-            SettingsStore(this).load(),
-            getString(R.string.hint_no_urls_dream),
+            settings,
+            getString(if (settings.pages.isEmpty()) R.string.hint_no_pages_dream else R.string.hint_all_disabled_dream),
             FailureStore(this),
             LastShownStore(this),
         )

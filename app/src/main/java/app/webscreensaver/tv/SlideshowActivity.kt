@@ -29,10 +29,11 @@ class SlideshowActivity : Activity() {
     override fun onStart() {
         super.onStart()
         // Rebuilt on every start so changed settings take effect after returning from the settings.
+        val settings = SettingsStore(this).load()
         val show = Slideshow(
             this,
-            SettingsStore(this).load(),
-            getString(R.string.hint_no_urls_app),
+            settings,
+            getString(if (settings.pages.isEmpty()) R.string.hint_no_pages_app else R.string.hint_all_disabled_app),
             FailureStore(this),
             LastShownStore(this),
         )
@@ -100,8 +101,8 @@ class SlideshowActivity : Activity() {
 
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
         if (isOkKey(keyCode)) {
-            // Without URLs, a short press is enough (remotes without a Menu key).
-            if (event.isTracking && !event.isCanceled && slideshow?.hasUrls == false) openSettings()
+            // With nothing to show, a short press is enough (remotes without a Menu key).
+            if (event.isTracking && !event.isCanceled && slideshow?.hasPages == false) openSettings()
             return true
         }
         return super.onKeyUp(keyCode, event)
